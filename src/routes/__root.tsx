@@ -81,14 +81,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "6-Month Inspection Checklist Generator | City of Monroe" },
+      {
+        name: "description",
+        content:
+          "Create printable City of Monroe inspection checklists from Neighborly work write-ups, privately in your browser.",
+      },
+      { name: "author", content: "City of Monroe" },
+      { property: "og:title", content: "City of Monroe Inspection Checklists" },
+      {
+        property: "og:description",
+        content: "Create and review printable six-month property inspection checklists.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
@@ -96,6 +102,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;650;700;800&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,

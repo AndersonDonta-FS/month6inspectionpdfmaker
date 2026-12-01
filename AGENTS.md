@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,6 +28,7 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Linting
@@ -52,3 +54,10 @@ belong to this project, so change one only when the user asks for a different
 standard. Only Oxlint loads `tools/oxlint/`, `@cloudflare/oxlint-config`,
 `@oxlint/plugins` and `oxlint-tsgolint`, so keep them even when a tool reports
 them unused.
+
+## Application architecture
+
+- Keep document parsing and PDF generation in browser-invoked modules with dynamic PDF-library imports; documents must never leave the browser.
+- Keep the pure Neighborly text parser separate from PDF extraction and rendering so exclusion and address rules can be tested without browser APIs.
+- Persist only the optional header logo locally; work write-ups and checklist contents remain session-only for privacy.
+- Prepare downloadable PDFs before enabling the download control so the click retains browser user activation on mobile.

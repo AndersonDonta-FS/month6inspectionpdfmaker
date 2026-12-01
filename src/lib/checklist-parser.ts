@@ -1,0 +1,73 @@
+export interface ChecklistItem {
+  readonly id: string;
+  readonly number: string;
+  readonly title: string;
+  readonly location: string;
+}
+
+export interface ParsedChecklist {
+  readonly address: string;
+  readonly items: ReadonlyArray<ChecklistItem>;
+  readonly excluded: number;
+}
+
+function extractAddress(text: string): string {
+  const customer = /CUSTOMER\s+INFORMATION/iu.exec(text);
+  if (customer === null) {
+    return "";
+  }
+  const block = text.slice(customer.index + customer[0].length, customer.index + 1400);
+  const lines = block.split("\n").map((line) => line.trim());
+  const streetIndex = lines.findIndex((line) =>
+    /^\d+\s+(?![-–])[^\n]*(?:\b(?:Ave(?:nue)?|St(?:reet)?|Rd|Road|Dr(?:ive)?|Lane|Ln|Blvd|Boulevard|Court|Ct|Way|Place|Pl|Circle|Cir|Highway|Hwy)\b)/iu.test(
+      line,
+    ),
+  );
+  const street = lines[streetIndex];
+  if (street === undefined) {
+    return "";
+  }
+  if (/\b[A-Z]{2}\s+\d{5}/u.test(street)) {
+    return street.replace(/^Property\s+Address:\s*/iu, "");
+  }
+  const city = lines
+    .slice(streetIndex + 1, streetIndex + 4)
+    .find((line) => /\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/u.test(line));
+  return city === undefined ? street : `${street.replace(/,\s*$/u, "")}, ${city}`;
+}
+
+export function parseWorkWriteUp(input: string): ParsedChecklist {
+  const text = input.replaceAll("\r", "").replaceAll("\u00A0", " ");
+  const locations = [...text.matchAll(/Location\s*:\s*([^\n]+?)(?=\s+\d+\s*[-–]|\n|$)/giu)];
+  const matches = [
+    ...text.matchAll(
+      /(?:^|\n|\s)(\d+)\s*[-–]\s*([\s\S]*?)\(\s*Specification\s*ID\s*:\s*([^\s)]+)[\s\S]*?Estimated\s*Qty\s*:\s*[^)]*\)/giu,
+    ),
+  ];
+  const items: Array<ChecklistItem> = [];
+  let excluded = 0;
+  for (const match of matches) {
+    const preceding = locations.findLast((location) => location.index <= match.index);
+    const location = (preceding?.[1] ?? "Unassigned").trim();
+    const specification = match[3] ?? "";
+    if (/general\s+conditions/iu.test(location) || specification.startsWith("1.")) {
+      excluded += 1;
+      continue;
+    }
+    const title = (match[2] ?? "")
+      .split("\n")
+      .filter(
+        (line) =>
+          !/^\s*(?:Page\s+\d|Work\s+Write[- ]?Up|Neighborly\s+Software|\d+\s+of\s+\d+)/iu.test(
+            line,
+          ),
+      )
+      .join(" ")
+      .replaceAll(/\s+/gu, " ")
+      .trim();
+    if (title.length > 0) {
+      items.push({ id: `extracted-${items.length}`, number: match[1] ?? "", title, location });
+    }
+  }
+  return { address: extractAddress(text.split("\f")[0] ?? text), items, excluded };
+}
