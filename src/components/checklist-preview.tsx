@@ -45,58 +45,68 @@ export function ChecklistPreview({ address, items, logo }: PreviewProps): ReactE
             </div>
           </div>
         </div>
-        <table className="preview-table">
-          <colgroup>
-            <col className="w-[9%]" />
-            <col className="w-[41%]" />
-            <col className="w-[19%]" />
-            <col className="w-[31%]" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>Item #</th>
-              <th>Work Write-Up Line Item</th>
-              <th>Status</th>
-              <th>Notes (if any)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.length > 0
-              ? visible.map((item) => (
-                  <tr key={item.id}>
-                    <td className="text-center">{item.number}</td>
-                    <td>
-                      <b>{item.title.toUpperCase()}</b>
-                      <br />
-                      <span className="preview-badge">[{item.location.toUpperCase()}]</span>
-                    </td>
-                    <td>
-                      <div>□ Intact</div>
-                      <div className="mt-1">□ Defective</div>
-                    </td>
-                    <td>
-                      <div className="preview-rules" />
-                    </td>
-                  </tr>
-                ))
-              : Array.from({ length: 5 }, (_, index) => (
-                  <tr key={index}>
-                    <td />
-                    <td>
-                      <div className="mb-1 h-1 w-5/6 bg-muted" />
-                      <div className="h-1 w-3/5 bg-muted" />
-                    </td>
-                    <td>
-                      <div>□ Intact</div>
-                      <div className="mt-1">□ Defective</div>
-                    </td>
-                    <td>
-                      <div className="preview-rules" />
-                    </td>
-                  </tr>
-                ))}
-          </tbody>
-        </table>
+        <div className="max-h-56 overflow-auto">
+          <table className="preview-table">
+            <colgroup>
+              <col className="w-[9%]" />
+              <col className="w-[41%]" />
+              <col className="w-[19%]" />
+              <col className="w-[31%]" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Item #</th>
+                <th>Work Write-Up Line Item</th>
+                <th>Status</th>
+                <th>Notes (if any)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.length > 0
+                ? visible.map((item) => (
+                    <tr key={item.id}>
+                      <td className="text-center">{item.number}</td>
+                      <td>
+                        <b>{item.title.toUpperCase()}</b>
+                        <br />
+                        <span className="preview-badge">[{item.location.toUpperCase()}]</span>
+                        {(item.photos ?? []).map((photo, index) => (
+                          <img
+                            key={photo.id}
+                            src={photo.src}
+                            alt={`Item ${item.number} photo ${index + 1}`}
+                            className="mt-2 max-h-24 w-full object-contain"
+                          />
+                        ))}
+                      </td>
+                      <td>
+                        <div>□ Intact</div>
+                        <div className="mt-1">□ Defective</div>
+                      </td>
+                      <td>
+                        <div className="preview-rules" />
+                      </td>
+                    </tr>
+                  ))
+                : Array.from({ length: 5 }, (_, index) => (
+                    <tr key={index}>
+                      <td />
+                      <td>
+                        <div className="mb-1 h-1 w-5/6 bg-muted" />
+                        <div className="h-1 w-3/5 bg-muted" />
+                      </td>
+                      <td>
+                        <div>□ Intact</div>
+                        <div className="mt-1">□ Defective</div>
+                      </td>
+                      <td>
+                        <div className="preview-rules" />
+                      </td>
+                    </tr>
+                  ))}
+            </tbody>
+          </table>
+        </div>
         {items.length > 6 ? (
           <p className="mt-3 text-center text-[7px] text-muted-foreground">
             + {items.length - 6} more items in the downloaded checklist

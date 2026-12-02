@@ -76,13 +76,27 @@ export async function generateChecklistPdf(
   doc.text("Inspector Name:", 315, infoY + 43);
   doc.line(399, infoY + 22, 566, infoY + 22);
   doc.line(399, infoY + 45, 566, infoY + 45);
+  const rows = items.flatMap((item) => [
+    { item, photo: null },
+    ...(item.photos ?? []).map((photo) => ({ item, photo })),
+  ]);
   autoTable(doc, {
     startY: infoY + infoHeight + 12,
     margin: { top: 36, right: margin, bottom: 36, left: margin },
     tableWidth: width,
     theme: "grid",
     head: [["Item #", "Work Write-Up Line Item", "Status", "Notes (if any)"]],
-    body: items.map((item) => [item.number, item.title.toUpperCase(), "", ""]),
+    body: rows.map(({ item, photo }) =>
+      photo === null
+        ? [item.number, item.title.toUpperCase(), "", ""]
+        : [
+            {
+              content: `Item ${item.number} — ${item.title.toUpperCase()} · Source photo, page ${photo.page}`,
+              colSpan: 4,
+              styles: { minCellHeight: 220, valign: "top", fontStyle: "normal", cellPadding: 10 },
+            },
+          ],
+    ),
     showHead: "everyPage",
     rowPageBreak: "avoid",
     styles: {
@@ -121,8 +135,33 @@ export async function generateChecklistPdf(
         return;
       }
       const { cell } = data;
+      const row = rows[data.row.index];
+      if (row === undefined) {
+        return;
+      }
+      if (row.photo !== null) {
+        const photo = row.photo;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        const captionHeight = wrapText(doc, cell.text.join(" "), cell.width - 20).length * 12;
+        const scale = Math.min(
+          (cell.width - 20) / photo.width,
+          (cell.height - captionHeight - 28) / photo.height,
+        );
+        const photoWidth = photo.width * scale;
+        const photoHeight = photo.height * scale;
+        doc.addImage(
+          photo.src,
+          "JPEG",
+          cell.x + (cell.width - photoWidth) / 2,
+          cell.y + captionHeight + 18,
+          photoWidth,
+          photoHeight,
+        );
+        return;
+      }
       if (data.column.index === 1) {
-        const item = items[data.row.index];
+        const { item } = row;
         if (item !== undefined) {
           doc.setFont("helvetica", "normal");
           doc.setFontSize(7);

@@ -61,3 +61,4 @@ them unused.
 - Keep the pure Neighborly text parser separate from PDF extraction and rendering so exclusion and address rules can be tested without browser APIs.
 - Persist only the optional header logo locally; work write-ups and checklist contents remain session-only for privacy.
 - Prepare downloadable PDFs before enabling the download control so the click retains browser user activation on mobile.
+- Extract PDF photo crops using PDF.js recorded image coordinates; match them through a pure page-position module, retaining excluded item headings as boundaries to prevent photo misassignment.

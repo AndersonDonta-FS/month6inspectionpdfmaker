@@ -18,8 +18,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChecklistPreview } from "@/components/checklist-preview";
+import { ItemPhotos } from "@/components/item-photos";
 import { parseWorkWriteUp } from "@/lib/checklist-parser";
-import type { ChecklistItem } from "@/lib/checklist-parser";
+import type { ChecklistItem, ChecklistPhoto } from "@/lib/checklist-parser";
 import { downloadPdf } from "@/lib/checklist-pdf";
 
 export const Route = createFileRoute("/")({
@@ -50,6 +51,7 @@ function Index() {
   const [text, setText] = useState("");
   const [address, setAddress] = useState("");
   const [items, setItems] = useState<ReadonlyArray<ChecklistItem>>([]);
+  const [unassignedPhotos, setUnassignedPhotos] = useState<ReadonlyArray<ChecklistPhoto>>([]);
   const [filename, setFilename] = useState("");
   const [excluded, setExcluded] = useState(0);
   const [processing, setProcessing] = useState(false);
@@ -115,6 +117,7 @@ function Index() {
   function importText(source: string): void {
     const result = parseWorkWriteUp(source);
     setItems(result.items);
+    setUnassignedPhotos([]);
     setAddress(result.address);
     setExcluded(result.excluded);
     setError(
@@ -138,9 +141,24 @@ function Index() {
     }
     setProcessing(true);
     try {
-      const { readPdfText } = await import("@/lib/pdf-reader");
-      const source = await readPdfText(file);
-      importText(source);
+      const { readPdfChecklist } = await import("@/lib/pdf-reader");
+      const result = await readPdfChecklist(file);
+      setItems(result.items);
+      setAddress(result.address);
+      setExcluded(result.excluded);
+      setUnassignedPhotos(result.unassigned);
+      const photoCount = result.items.reduce(
+        (total, item) => total + (item.photos?.length ?? 0),
+        0,
+      );
+      setError(
+        result.items.length === 0
+          ? "No eligible line items found. For scanned PDFs, paste the document text or add items manually."
+          : "",
+      );
+      setNotice(
+        `${result.items.length} line items and ${photoCount} matched photos extracted. Review the photo matches below.${result.unassigned.length > 0 ? ` ${result.unassigned.length} photos need an item selected.` : ""}`,
+      );
       setFilename(file.name);
     } catch {
       setError(
@@ -211,6 +229,38 @@ function Index() {
         location: "CDBG",
       },
     ]);
+  }
+
+  function movePhoto(photoId: string, targetId: string): void {
+    const photo = [...unassignedPhotos, ...items.flatMap((item) => item.photos ?? [])].find(
+      (candidate) => candidate.id === photoId,
+    );
+    if (photo === undefined) {
+      return;
+    }
+    setItems((previous) =>
+      previous.map((item) => ({
+        ...item,
+        photos: [
+          ...(item.photos ?? []).filter((candidate) => candidate.id !== photoId),
+          ...(item.id === targetId ? [photo] : []),
+        ],
+      })),
+    );
+    setUnassignedPhotos((previous) => [
+      ...previous.filter((candidate) => candidate.id !== photoId),
+      ...(targetId.length === 0 ? [photo] : []),
+    ]);
+  }
+
+  function removePhoto(photoId: string): void {
+    setItems((previous) =>
+      previous.map((item) => ({
+        ...item,
+        photos: (item.photos ?? []).filter((photo) => photo.id !== photoId),
+      })),
+    );
+    setUnassignedPhotos((previous) => previous.filter((photo) => photo.id !== photoId));
   }
 
   function download(): void {
@@ -521,6 +571,13 @@ function Index() {
                             updateItem(item.id, "title", event.currentTarget.value);
                           }}
                         />
+                        <ItemPhotos
+                          photos={item.photos ?? []}
+                          items={items}
+                          itemId={item.id}
+                          onMove={movePhoto}
+                          onRemove={removePhoto}
+                        />
                       </td>
                       <td>
                         <input
@@ -539,6 +596,10 @@ function Index() {
                           title="Delete item"
                           aria-label={`Delete item ${index + 1}`}
                           onClick={() => {
+                            setUnassignedPhotos((previous) => [
+                              ...previous,
+                              ...(item.photos ?? []),
+                            ]);
                             setItems((previous) => previous.filter((row) => row.id !== item.id));
                           }}
                         >
@@ -549,6 +610,20 @@ function Index() {
                   ))}
                 </tbody>
               </table>
+              {unassignedPhotos.length > 0 ? (
+                <div className="mt-4 border-t border-border pt-4">
+                  <h3 className="text-sm font-semibold">
+                    Unassigned photos ({unassignedPhotos.length})
+                  </h3>
+                  <ItemPhotos
+                    photos={unassignedPhotos}
+                    items={items}
+                    itemId=""
+                    onMove={movePhoto}
+                    onRemove={removePhoto}
+                  />
+                </div>
+              ) : null}
               {items.length === 0 ? (
                 <div className="empty-state">
                   <ClipboardList

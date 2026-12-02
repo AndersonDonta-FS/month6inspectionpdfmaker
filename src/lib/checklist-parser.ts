@@ -1,8 +1,17 @@
+export interface ChecklistPhoto {
+  readonly id: string;
+  readonly src: string;
+  readonly width: number;
+  readonly height: number;
+  readonly page: number;
+}
+
 export interface ChecklistItem {
   readonly id: string;
   readonly number: string;
   readonly title: string;
   readonly location: string;
+  readonly photos?: ReadonlyArray<ChecklistPhoto>;
 }
 
 export interface ParsedChecklist {
