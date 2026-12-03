@@ -1,6 +1,33 @@
-import type { ChecklistItem } from "./checklist-parser";
+import type { ChecklistItem, ChecklistPhoto } from "./checklist-parser";
 import { printTheme } from "./pdf-theme";
 import type { jsPDF } from "jspdf";
+
+const PHOTO_CELL_WIDTH = 128;
+const PHOTO_PADDING = 6;
+const PHOTO_GAP = 6;
+const PHOTO_MAX_HEIGHT = 86;
+
+interface PhotoBox {
+  readonly width: number;
+  readonly height: number;
+}
+
+function photoBoxSize(photo: Readonly<ChecklistPhoto>, maxWidth: number): PhotoBox {
+  const scale = Math.min(maxWidth / photo.width, PHOTO_MAX_HEIGHT / photo.height);
+  return { width: photo.width * scale, height: photo.height * scale };
+}
+
+function requiredPhotoHeight(photos: ReadonlyArray<ChecklistPhoto>): number {
+  if (photos.length === 0) {
+    return 75;
+  }
+  const maxWidth = PHOTO_CELL_WIDTH - PHOTO_PADDING * 2;
+  const totalHeight = photos.reduce(
+    (sum, photo) => sum + photoBoxSize(photo, maxWidth).height,
+    0,
+  );
+  return Math.max(75, PHOTO_PADDING * 2 + totalHeight + PHOTO_GAP * (photos.length - 1));
+}
 
 function wrapText(doc: Readonly<jsPDF>, text: string, width: number): Array<string> {
   const lines: Array<string> = [];
@@ -76,27 +103,19 @@ export async function generateChecklistPdf(
   doc.text("Inspector Name:", 315, infoY + 43);
   doc.line(399, infoY + 22, 566, infoY + 22);
   doc.line(399, infoY + 45, 566, infoY + 45);
-  const rows = items.flatMap((item) => [
-    { item, photo: null },
-    ...(item.photos ?? []).map((photo) => ({ item, photo })),
-  ]);
   autoTable(doc, {
     startY: infoY + infoHeight + 12,
     margin: { top: 36, right: margin, bottom: 36, left: margin },
     tableWidth: width,
     theme: "grid",
-    head: [["Item #", "Work Write-Up Line Item", "Status", "Notes (if any)"]],
-    body: rows.map(({ item, photo }) =>
-      photo === null
-        ? [item.number, item.title.toUpperCase(), "", ""]
-        : [
-            {
-              content: `Item ${item.number} — ${item.title.toUpperCase()} · Source photo, page ${photo.page}`,
-              colSpan: 4,
-              styles: { minCellHeight: 220, valign: "top", fontStyle: "normal", cellPadding: 10 },
-            },
-          ],
-    ),
+    head: [["Item #", "Work Write-Up Line Item", "Photos", "Status", "Notes (if any)"]],
+    body: items.map((item) => [
+      item.number,
+      item.title.toUpperCase(),
+      { content: "", styles: { minCellHeight: requiredPhotoHeight(item.photos ?? []) } },
+      "",
+      "",
+    ]),
     showHead: "everyPage",
     rowPageBreak: "avoid",
     styles: {
@@ -120,73 +139,74 @@ export async function generateChecklistPdf(
       valign: "middle",
     },
     columnStyles: {
-      0: { cellWidth: 42, halign: "center" },
+      0: { cellWidth: 36, halign: "center" },
       1: {
-        cellWidth: 220,
+        cellWidth: 154,
         fontStyle: "bold",
         valign: "top",
         cellPadding: { top: 12, left: 8, right: 8, bottom: 28 },
       },
-      2: { cellWidth: 90 },
-      3: { cellWidth: 188 },
+      2: { cellWidth: PHOTO_CELL_WIDTH, cellPadding: PHOTO_PADDING },
+      3: { cellWidth: 78 },
+      4: { cellWidth: 144 },
     },
     didDrawCell: (data) => {
       if (data.section !== "body") {
         return;
       }
       const { cell } = data;
-      const row = rows[data.row.index];
-      if (row === undefined) {
-        return;
-      }
-      if (row.photo !== null) {
-        const photo = row.photo;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(9);
-        const captionHeight = wrapText(doc, cell.text.join(" "), cell.width - 20).length * 12;
-        const scale = Math.min(
-          (cell.width - 20) / photo.width,
-          (cell.height - captionHeight - 28) / photo.height,
-        );
-        const photoWidth = photo.width * scale;
-        const photoHeight = photo.height * scale;
-        doc.addImage(
-          photo.src,
-          "JPEG",
-          cell.x + (cell.width - photoWidth) / 2,
-          cell.y + captionHeight + 18,
-          photoWidth,
-          photoHeight,
-        );
+      const item = items[data.row.index];
+      if (item === undefined) {
         return;
       }
       if (data.column.index === 1) {
-        const { item } = row;
-        if (item !== undefined) {
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7);
-          const tag = `[${item.location.toUpperCase()}]`;
-          const tagLines = wrapText(doc, tag, cell.width - 22);
-          const badgeWidth = Math.min(cell.width - 16, doc.getTextWidth(tag) + 8);
-          doc.setFillColor(...printTheme.badge);
-          doc.rect(cell.x + 8, cell.y + cell.height - 23, badgeWidth, 16, "F");
-          doc.setTextColor(...printTheme.gray);
-          doc.text(tagLines, cell.x + 12, cell.y + cell.height - 13);
-        }
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        const tag = `[${item.location.toUpperCase()}]`;
+        const tagLines = wrapText(doc, tag, cell.width - 22);
+        const badgeWidth = Math.min(cell.width - 16, doc.getTextWidth(tag) + 8);
+        doc.setFillColor(...printTheme.badge);
+        doc.rect(cell.x + 8, cell.y + cell.height - 23, badgeWidth, 16, "F");
+        doc.setTextColor(...printTheme.gray);
+        doc.text(tagLines, cell.x + 12, cell.y + cell.height - 13);
       }
       if (data.column.index === 2) {
+        const photos = item.photos ?? [];
+        if (photos.length > 0) {
+          const maxWidth = cell.width - PHOTO_PADDING * 2;
+          const boxes = photos.map((photo) => {
+            const size = photoBoxSize(photo, maxWidth);
+            return { photo, width: size.width, height: size.height };
+          });
+          const totalHeight =
+            boxes.reduce((sum, box) => sum + box.height, 0) + PHOTO_GAP * (boxes.length - 1);
+          let y = cell.y + Math.max(PHOTO_PADDING, (cell.height - totalHeight) / 2);
+          for (const box of boxes) {
+            doc.addImage(
+              box.photo.src,
+              "JPEG",
+              cell.x + (cell.width - box.width) / 2,
+              y,
+              box.width,
+              box.height,
+            );
+            y += box.height + PHOTO_GAP;
+          }
+        }
+      }
+      if (data.column.index === 3) {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9);
         doc.setTextColor(...printTheme.ink);
         doc.setDrawColor(...printTheme.ink);
         doc.setLineWidth(0.7);
         const top = cell.y + cell.height / 2 - 13;
-        doc.rect(cell.x + 9, top, 8, 8);
-        doc.rect(cell.x + 9, top + 20, 8, 8);
-        doc.text("Intact", cell.x + 23, top + 7);
-        doc.text("Defective", cell.x + 23, top + 27);
+        doc.rect(cell.x + 7, top, 8, 8);
+        doc.rect(cell.x + 7, top + 20, 8, 8);
+        doc.text("Intact", cell.x + 20, top + 7);
+        doc.text("Defective", cell.x + 20, top + 27);
       }
-      if (data.column.index === 3) {
+      if (data.column.index === 4) {
         doc.setDrawColor(...printTheme.rule);
         doc.setLineWidth(0.4);
         for (let line = 1; line <= 4; line += 1) {

@@ -48,15 +48,17 @@ export function ChecklistPreview({ address, items, logo }: PreviewProps): ReactE
         <div className="max-h-56 overflow-auto">
           <table className="preview-table">
             <colgroup>
-              <col className="w-[9%]" />
-              <col className="w-[41%]" />
-              <col className="w-[19%]" />
-              <col className="w-[31%]" />
+              <col className="w-[7%]" />
+              <col className="w-[28%]" />
+              <col className="w-[24%]" />
+              <col className="w-[15%]" />
+              <col className="w-[26%]" />
             </colgroup>
             <thead>
               <tr>
                 <th>Item #</th>
                 <th>Work Write-Up Line Item</th>
+                <th>Photos</th>
                 <th>Status</th>
                 <th>Notes (if any)</th>
               </tr>
@@ -70,12 +72,14 @@ export function ChecklistPreview({ address, items, logo }: PreviewProps): ReactE
                         <b>{item.title.toUpperCase()}</b>
                         <br />
                         <span className="preview-badge">[{item.location.toUpperCase()}]</span>
+                      </td>
+                      <td>
                         {(item.photos ?? []).map((photo, index) => (
                           <img
                             key={photo.id}
                             src={photo.src}
                             alt={`Item ${item.number} photo ${index + 1}`}
-                            className="mt-2 max-h-24 w-full object-contain"
+                            className="mb-1 max-h-14 w-full object-contain last:mb-0"
                           />
                         ))}
                       </td>
@@ -95,6 +99,7 @@ export function ChecklistPreview({ address, items, logo }: PreviewProps): ReactE
                         <div className="mb-1 h-1 w-5/6 bg-muted" />
                         <div className="h-1 w-3/5 bg-muted" />
                       </td>
+                      <td />
                       <td>
                         <div>□ Intact</div>
                         <div className="mt-1">□ Defective</div>
