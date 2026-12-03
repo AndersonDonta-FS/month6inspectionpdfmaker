@@ -52,4 +52,26 @@ describe("Neighborly work write-up parsing", () => {
       parseWorkWriteUp(`${example}\nSubtotal: 200\nSignature: ______\nDate: _____`).items,
     ).toHaveLength(2);
   });
+  it("does not confuse descriptions containing hyphenated numbers or ranges for line items", () => {
+    const withDescriptions = `Location: CDBG
+2 - REPLACE ROOF SHINGLES (Specification ID:2.00001 Estimated Qty:1)
+Remove existing roof and install 3-tab shingles with 1 - 2 layers of felt.
+20-year manufacturer warranty required.
+3 - INSTALL NEW CIRCUIT (Specification ID:3.00001 Estimated Qty:1)
+Run 12-2 romex to a 20-amp GFCI outlet.
+1 - 2 coats of primer and paint to match wall.
+4 - INSTALL
+2-INCH DRAIN LINE (Specification ID:4.00001 Estimated Qty:1)`;
+    expect(
+      parseWorkWriteUp(withDescriptions).items.map(({ number, title, location }) => ({
+        number,
+        title,
+        location,
+      })),
+    ).toEqual([
+      { number: "2", title: "REPLACE ROOF SHINGLES", location: "CDBG" },
+      { number: "3", title: "INSTALL NEW CIRCUIT", location: "CDBG" },
+      { number: "4", title: "INSTALL 2-INCH DRAIN LINE", location: "CDBG" },
+    ]);
+  });
 });

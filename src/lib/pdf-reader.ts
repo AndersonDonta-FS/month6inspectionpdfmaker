@@ -31,7 +31,7 @@ async function readPageText(
   let lineText = "";
   let lineTop = 0;
   function finishLine(): void {
-    const heading = /^\s*(\d+)\s*[-–]\s*\S/iu.exec(lineText);
+    const heading = /^\s*(?:Location\s*:\s*[^\n]+?\s+)?(\d+)\s+[-–]\s+\S/iu.exec(lineText);
     if (heading?.[1] !== undefined) {
       anchors.push({ number: heading[1], page: pageNumber, top: lineTop });
     }
